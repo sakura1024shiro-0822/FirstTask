@@ -83,5 +83,5 @@ void Motor_Setvoltage(uint32_t identifier, int16_t voltage1, int16_t voltage2, i
 MotorFeedback_t* Motor_GetFeedback(uint8_t motor_id)
 {
     if (motor_id < 1 || motor_id > 8) return NULL;
-    return &g_feedback[motor_id - 1];
+    return &g_feedback[motor_id - 1];   // 写入电机ID, 返回对应的反馈数据指针
 }

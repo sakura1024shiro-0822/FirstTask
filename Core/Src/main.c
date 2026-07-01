@@ -27,7 +27,7 @@
 /* USER CODE BEGIN Includes */
 #include "motor_drv.h"
 #include "can_drv.h"          /* 引入 CAN 驱动 */
-#include "remote_control.h"   /* 引入遥控器驱动 */
+#include "alg_pid.h"          /* 引入 PID 算法 */
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -48,7 +48,8 @@
 /* Private variables ---------------------------------------------------------*/
 
 /* USER CODE BEGIN PV */
-
+PID_Controller_t pid_motor1;  /* 电机 1 转速 PID 控制器 */
+//PID_Controller_t pid_motor2;  /* 电机 2 转速 PID 控制器 */
 /* USER CODE END PV */
 
 /* Private function prototypes -----------------------------------------------*/
@@ -97,7 +98,10 @@ int main(void)
   /* USER CODE BEGIN 2 */
   CAN_Init();        // 滤波器 + 启动 CAN + 激活 FIFO0 中断通知
   Motor_Init();      // 注册电机反馈解析回调
-  Remote_Init();     // 启动遥控器 UART3 DMA 接收
+
+  /* 初始化电机转速 PID (参数需根据实际负载整定) */
+  PID_Init(&pid_motor1, 15.0f, 0.5f, 2.0f, 3000.0f, 10000.0f, 10.0f, 100.0f, 200.0f);
+  //PID_Init(&pid_motor2, 15.0f, 0.5f, 2.0f, 3000.0f, 10000.0f, 10.0f, 100.0f, 200.0f);
   /* USER CODE END 2 */
 
   /* Infinite loop */
@@ -107,15 +111,12 @@ int main(void)
     /* USER CODE END WHILE */
 
     /* USER CODE BEGIN 3 */
-    Remote_MapToMotor();  /* 读取 S1/S2 拨杆 → 映射电压 → 发送 CAN 控制帧 */
+    /* ── 从遥控器 S1/S2 读取目标转速 ── */
+    float target_speed_1 = 2000.0f;  /* 电机 1 目标转速 (rpm) */
 
-    /* 查询并消费电机 1 的反馈数据 */
-    MotorFeedback_t *fb = Motor_GetFeedback(1);
-    if (fb && fb->updated)
-    {
-        float angle_deg = fb->angle / 8191.0f * 360.0f;  /* 角度换算 */
-        fb->updated = 0;  /* 读取后清除标志 */
-    }
+    /* ── PID 速度控制: 读反馈 → 算 PID → 发送 CAN 控制帧 ── */
+    PID_SpeedControl(1, &pid_motor1, target_speed_1);
+    //PID_SpeedControl(2, &pid_motor2, target_speed_2);
 
     HAL_Delay(1);   /* 控制周期 1ms = 1kHz */
     /* USER CODE END 3 */
