@@ -28,6 +28,8 @@
 #include "motor_drv.h"
 #include "can_drv.h"          /* 引入 CAN 驱动 */
 #include "alg_pid.h"          /* 引入 PID 算法 */
+#include "SerialPlot.h"       /* 串口绘图，调参可视化 */
+#include "remote_control.h"   /* 遥控器解析与映射 */
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -48,8 +50,9 @@
 /* Private variables ---------------------------------------------------------*/
 
 /* USER CODE BEGIN PV */
-PID_Controller_t pid_motor1;  /* 电机 1 转速 PID 控制器 */
-//PID_Controller_t pid_motor2;  /* 电机 2 转速 PID 控制器 */
+PID_Controller_t pid_angle2;      /* 电机 2 角度环 PID */
+//PID_Controller_t pid_speed1;      /* 电机 1 速度环 PID */
+PID_Controller_t pid_speed2;      /* 电机 2 速度环 PID */
 /* USER CODE END PV */
 
 /* Private function prototypes -----------------------------------------------*/
@@ -95,13 +98,18 @@ int main(void)
   MX_DMA_Init();
   MX_CAN1_Init();
   MX_USART3_UART_Init();
+  MX_USART1_UART_Init();
   /* USER CODE BEGIN 2 */
   CAN_Init();        // 滤波器 + 启动 CAN + 激活 FIFO0 中断通知
   Motor_Init();      // 注册电机反馈解析回调
+  Remote_Init();     // 初始化遥控器接收模块
 
-  /* 初始化电机转速 PID (参数需根据实际负载整定) */
-  PID_Init(&pid_motor1, 15.0f, 0.5f, 2.0f, 3000.0f, 10000.0f, 10.0f, 100.0f, 200.0f);
-  //PID_Init(&pid_motor2, 15.0f, 0.5f, 2.0f, 3000.0f, 10000.0f, 10.0f, 100.0f, 200.0f);
+  /* 初始化电机 2 双环 PID: 外环角度 + 内环速度 */
+  PID_Init(&pid_angle2, 0.0f, 0.00f, 0.0f, 175.0f, 2000.0f);   /* 角度环 */
+
+  //PID_Init(&pid_speed1, 70.0f, 0.0f, 0.0f, 20000.0f, 20000.0f);  /* 速度环 */
+  /* 初始化电机 2 速度 PID */
+  PID_Init(&pid_speed2, 0.0f, 0.0f, 0.0f, 20000.0f, 20000.0f);
   /* USER CODE END 2 */
 
   /* Infinite loop */
@@ -111,15 +119,19 @@ int main(void)
     /* USER CODE END WHILE */
 
     /* USER CODE BEGIN 3 */
-    /* ── 从遥控器 S1/S2 读取目标转速 ── */
-    float target_speed_1 = 2000.0f;  /* 电机 1 目标转速 (rpm) */
+    /* ── 遥控器 → 目标值映射 ── */
+    Remote_MapToMotor();
 
-    /* ── PID 速度控制: 读反馈 → 算 PID → 发送 CAN 控制帧 ── */
-    PID_SpeedControl(1, &pid_motor1, target_speed_1);
-    //PID_SpeedControl(2, &pid_motor2, target_speed_2);
+    /* ── 电机 2: 双环位置控制 (ch0 摇杆 → 角度目标) ── */
+    PID_AngleControl(2, &pid_angle2, &pid_speed2, RC_target_angle2);
+    /* ── 电机 1: 速度控制 (S1 拨杆 → 速度目标) ── */
+    //PID_SpeedControl(1, &pid_speed1, RC_target_speed1);
+
+    /* ── 串口绘图: 实际速度 + 目标角度 ── */
+    SerialPlot_Update(pid_angle2.dbg_actual, pid_angle2.dbg_target);
 
     HAL_Delay(1);   /* 控制周期 1ms = 1kHz */
-    /* USER CODE END 3 */
+  /* USER CODE END 3 */
   }
 }
 

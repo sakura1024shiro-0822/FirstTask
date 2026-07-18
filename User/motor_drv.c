@@ -43,31 +43,50 @@ void Motor_Init(void)
 }
 
 /* ═══════════════════════════════════════════════════════════
- * 一帧控制 4 个电机
+ * 一帧控制 4 个电机的转矩电流
  *
- * GM6020 控制帧协议:
+ * GM6020 电流控制帧协议:
  *   ID 1~4 → CAN ID = 0x1FF (电机按 ID 顺序占 Byte 0~1, 2~3, 4~5, 6~7)
- *   ID 5~8 → CAN ID = 0x200 (同上)
+ *   ID 5~7 → CAN ID = 0x2FF (同上)
+ *   电流范围: -16384 ~ +16384 (对应 -20A ~ +20A)
  *
- * 用法: 传入目标 CAN ID 和 4 个电机控制值
- *   Motor_Setvoltage(0x1FF, v1, v2, v3, v4);  // 控制电机 1~4
- *   Motor_Setvoltage(0x200, v5, v6, v7, v8);  // 控制电机 5~8
+ * 用法: 传入目标 CAN ID 和 4 个电流值
+ *   Motor_SetCurrent(0x1FF, i1, i2, i3, i4);  // 控制电机 1~4
+ *   Motor_SetCurrent(0x2FF, i5, i6, i7, i8);  // 控制电机 5~7
  *   未使用的电机传 0 即可。
  * ═══════════════════════════════════════════════════════════ */
-void Motor_Setvoltage(uint32_t identifier, int16_t voltage1, int16_t voltage2, int16_t voltage3, int16_t voltage4)
+void Motor_SetVoltage(uint32_t identifier, int16_t voltage1, int16_t voltage2, int16_t voltage3, int16_t voltage4)
 {
     uint8_t data[8] = {0};
     int16_t voltages[] = {voltage1, voltage2, voltage3, voltage4};
 
-    if (identifier != 0x1FF && identifier != 0x200)
-        return;  /* 无效 ID，静默忽略 */
-
-    for (int i = 0; i < 4; i++)
+    if (identifier == 0x1FF || identifier == 0x2FF)
     {
-        data[i * 2]     = (voltages[i] >> 8) & 0xFF;
-        data[i * 2 + 1] =  voltages[i]       & 0xFF;
+        /* 将 4 个 int16 电流值按大端序写入 data[0:7] */
+        for (int i = 0; i < 4; i++)
+        {
+            data[i * 2]     = (voltages[i] >> 8) & 0xFF;
+            data[i * 2 + 1] =  voltages[i]       & 0xFF;
+        }
+        CAN_SendData(identifier, data, 8);
     }
-    CAN_SendData(identifier, data, 8);
+}
+
+void Motor_SetCurrent(uint32_t identifier, int16_t current1, int16_t current2, int16_t current3, int16_t current4)
+{
+    uint8_t data[8] = {0};
+    int16_t currents[] = {current1, current2, current3, current4};
+
+    if (identifier == 0x1FE || identifier == 0x2FE)
+    {
+        /* 将 4 个 int16 电流值按大端序写入 data[0:7] */
+        for (int i = 0; i < 4; i++)
+        {
+            data[i * 2]     = (currents[i] >> 8) & 0xFF;
+            data[i * 2 + 1] =  currents[i]       & 0xFF;
+        }
+        CAN_SendData(identifier, data, 8);
+    }
 }
 
 /* ═══════════════════════════════════════════════════════════

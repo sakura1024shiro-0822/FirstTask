@@ -28,14 +28,24 @@ typedef struct {
 void Motor_Init(void);
 
 /**
- * @brief  一帧控制 4 个电机的电流/电压值
- * @param  identifier : CAN ID (0x1FF 或 0x200)
- * @param  voltage1~voltage4 : 控制值 (-10000 ~ +10000)
- * @note   GM6020 控制帧协议:
- *          ID 1~4 → CAN ID = 0x1FF, 每 2 字节一个电机
- *          ID 5~8 → CAN ID = 0x200, 每 2 字节一个电机
+ * @brief  一帧控制 4 个电机的转矩电流
+ * @param  identifier : CAN ID (0x1FE 电流 / 0x1FF 电压)
+ * @param  voltage1~voltage4 : 电压值 (-25000 ~ +25000, 对应 ±3A)
+ * @note   GM6020 电流控制帧协议:
+ *          ID 1~4 → CAN ID = 0x1FE, 每 2 字节一个电机 (大端)
+ *          ID 5~8 → CAN ID = 0x2FE, 每 2 字节一个电机 (大端)
  */
-void Motor_Setvoltage(uint32_t identifier, int16_t voltage1, int16_t voltage2, int16_t voltage3, int16_t voltage4);
+void Motor_SetVoltage(uint32_t identifier, int16_t voltage1, int16_t voltage2, int16_t voltage3, int16_t voltage4);
+
+/**
+ * @brief  一帧控制 4 个电机的转矩电流
+ * @param  identifier : CAN ID (0x1FE 电流 / 0x1FF 电压)
+ * @param  current1~current4 : 电流值 (-16384 ~ +16384, 对应 ±3A)
+ * @note   GM6020 电流控制帧协议:
+ *          ID 1~4 → CAN ID = 0x1FE, 每 2 字节一个电机 (大端)
+ *          ID 5~8 → CAN ID = 0x2FE, 每 2 字节一个电机 (大端)
+ */
+void Motor_SetCurrent(uint32_t identifier, int16_t current1, int16_t current2, int16_t current3, int16_t current4);
 
 /**
  * @brief  读取指定电机的反馈数据
